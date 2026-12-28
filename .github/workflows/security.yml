@@ -1,0 +1,58 @@
+name: Security and Privacy Check
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check Python syntax
+        run: python -m py_compile orbit_mini_core.py inference.py
+      - name: Scan for secrets, personal paths, unsafe patterns, and internal codenames
+        run: |
+          python - <<'EOF'
+          import pathlib, re, sys
+
+          patterns = [
+              ("api_key", r"(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|hf_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z\-_]{35}|AKIA[0-9A-Z]{16})"),
+              ("private_key", r"BEGIN [A-Z ]*PRIVATE KEY"),
+              ("unsafe_load", r"weights_only\s*=\s*False|pickle\.loads?\("),
+              ("unsafe_exec", r"\b(eval|exec|os\.system)\s*\(|subprocess\."),
+              ("local_path", r"(C:\\Users\\|/content/drive|MyDrive|H:\\)"),
+              ("email", r"[A-Za-z0-9._%+-]+@(?!users\.noreply\.github\.com)[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+              ("internal_codename", r"(?i)(nova_colab|solar\s*flare|flare_3|quasar_1|quasar_core)"),
+          ]
+
+          skip_dirs = {".git", ".github"}
+          hits = []
+          for p in pathlib.Path(".").rglob("*"):
+              if not p.is_file() or any(part in skip_dirs for part in p.parts):
+                  continue
+              if p.name == "LICENSE":
+                  continue
+              try:
+                  text = p.read_text(encoding="utf-8")
+              except Exception:
+                  continue
+              for name, pat in patterns:
+                  for m in re.finditer(pat, text):
+                      hits.append(f"{p}: [{name}] {m.group(0)[:60]}")
+
+          if hits:
+              print("SECURITY AUDIT FAILED:")
+              for h in hits:
+                  print(" -", h)
+              sys.exit(1)
+          print("Security and privacy audit passed.")
+          EOF
