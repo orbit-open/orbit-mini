@@ -1,0 +1,40 @@
+# Secrets and credentials
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*secret*
+*credential*
+kaggle.json
+token.json
+
+# Model weights and local data
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.gguf
+models/
+data/
+datasets/
+*.jsonl
+*.parquet
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
